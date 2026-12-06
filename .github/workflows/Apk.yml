@@ -10,7 +10,7 @@ on:
 jobs:
   build-apk:
     runs-on: ubuntu-latest
-    timeout-minutes: 90
+    timeout-minutes: 60
 
     steps:
       - name: Checkout Repository
@@ -21,22 +21,19 @@ jobs:
         with:
           python-version: '3.10'
 
-      - name: Install System Dependencies
+      - name: Install Dependencies
         run: |
           sudo apt-get update
-          sudo apt-get install -y \
-              git zip unzip autoconf libtool pkg-config \
-              zlib1g-dev libncurses5-dev libncursesw5-dev \
-              libtinfo5 cmake libffi-dev libssl-dev
+          sudo apt-get install -y git zip unzip openjdk-17-jdk python3-pip autoconf libtool pkg-config zlib1g-dev libncurses5-dev libncursesw5-dev libtinfo5 cmake libffi-dev libssl-dev
 
-      - name: Install Python Build Tools & Kivy/Buildozer
+      - name: Install Buildozer and Kivy
         run: |
-          python -m pip install --upgrade pip
-          pip install Cython==3.0.10 kivy buildozer
+          python3 -m pip install --upgrade pip
+          python3 -m pip install Cython==3.0.10 kivy buildozer
 
-      - name: Create Main Python App Script (main.py)
+      - name: Create Main Python Script (main.py)
         run: |
-          $appCode = @"
+          cat << 'EOF' > main.py
           from kivy.app import App
           from kivy.uix.boxlayout import BoxLayout
           from kivy.uix.label import Label
@@ -47,13 +44,9 @@ jobs:
           class ProfessorCoderApp(App):
               def build(self):
                   self.title = "JGV AI Assistant - Professor Coder"
-                  
                   root = BoxLayout(orientation='vertical', padding=10, spacing=10)
-                  
-                  # Title Label
                   root.add_widget(Label(text='[JGV FX MARKET] Professor Coder', size_hint_y=None, height=50, font_size=20))
                   
-                  # Output Log Scroll View
                   self.output_label = Label(text='Status: Initialized Successfully!\nReady for commands...\n', halign='left', valign='top')
                   self.output_label.bind(size=self.output_label.setter('text_size'))
                   
@@ -61,11 +54,9 @@ jobs:
                   scroll.add_widget(self.output_label)
                   root.add_widget(scroll)
                   
-                  # Text Input
                   self.input_box = TextInput(text='', hint_text='Enter command here...', size_hint_y=None, height=50, multiline=False)
                   root.add_widget(self.input_box)
                   
-                  # Submit Button
                   btn = Button(text='Run Command', size_hint_y=None, height=50)
                   btn.bind(on_press=self.on_submit)
                   root.add_widget(btn)
@@ -82,55 +73,23 @@ jobs:
 
           if __name__ == '__main__':
               ProfessorCoderApp().run()
-          "
-          [System.IO.File]::WriteAllText("main.py", $appCode, [System.Text.Encoding]::UTF8)
-          Write-Host "main.py created successfully."
-        shell: pwsh
+          EOF
 
       - name: Initialize Buildozer Spec
         run: |
           buildozer init
-          # buildozer.spec માં પેકેજનું નામ અને ટાઇટલ સેટ કરવું
           sed -i 's/# title = My Application/title = Professor Coder/g' buildozer.spec
           sed -i 's/# package.name = myapp/package.name = professorcoder/g' buildozer.spec
           sed -i 's/# package.domain = org.test/package.domain = com.jgvfx/g' buildozer.spec
-          sed -i 's/requirements = python3,kivy/requirements = python3,kivy/g' buildozer.spec
+          sed -i 's/requirements = python3,kivy/requirements = python3,kivy,openssl,requests/g' buildozer.spec
           sed -i 's/# fullscreen = 0/fullscreen = 0/g' buildozer.spec
 
       - name: Build APK with Buildozer
         run: |
-          buildozer -v android debug
-
-      - name: Find and Move APK
-        run: |
-          mkdir -p output_apk
-          find bin/ -name "*.apk" -exec cp {} output_apk/ \;
-          ls -l output_apk/
+          yes | buildozer -v android debug
 
       - name: Upload APK as Workflow Artifact
         uses: actions/upload-artifact@v4
         with:
           name: ProfessorCoder-APK
-          path: output_apk/*.apk
-
-      - name: Commit and Push APK to Repository
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: |
-          git config --global user.name "JGV-Bot"
-          git config --global user.email "bot@jgvfx.local"
-          
-          mkdir -p apk_release
-          cp output_apk/*.apk apk_release/ProfessorCoder.apk 2>/dev/null || true
-          
-          git add apk_release/ProfessorCoder.apk
-          git status
-          
-          git diff --cached --quiet
-          if ($LASTEXITCODE -ne 0) {
-              git commit -m "Auto-generated ProfessorCoder.apk via GitHub Actions [skip ci]"
-              git push origin HEAD:main || git push origin HEAD:master
-          } else {
-              Write-Host "No changes to commit. APK is already up to date."
-          }
-        shell: pwsh
+          path: bin/*.apk
