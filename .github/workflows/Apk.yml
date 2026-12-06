@@ -158,13 +158,13 @@ jobs:
 
           class JarvisApp(App):
               def build(self):
-                  self.title = "J.A.R.V.I.S. - JGV Professor Coder"
+                  self.title = "Professor Coder - JGV AI"
                   self.agent = JarvisAgentEngine()
 
                   main_layout = BoxLayout(orientation='vertical', padding=12, spacing=10)
 
                   header = Label(
-                      text="[b][color=00f2ff]J.A.R.V.I.S. // JGV AI AGENT[/color][/b]\n[size=13][color=66d9ff]AUTONOMOUS BUILDER & PROFESSOR CODER[/color][/size]",
+                      text="[b][color=00f2ff]PROFESSOR CODER // JGV AI[/color][/b]\n[size=13][color=66d9ff]AUTONOMOUS ANDROID AGENT[/color][/size]",
                       markup=True,
                       halign='center',
                       size_hint_y=None,
@@ -202,7 +202,7 @@ jobs:
 
                   input_bar = BoxLayout(size_hint_y=None, height=52, spacing=8)
                   self.cmd_input = TextInput(
-                      hint_text="Give command to JARVIS...",
+                      hint_text="Give command to Professor Coder...",
                       multiline=False,
                       background_color=(0.05, 0.12, 0.2, 1),
                       foreground_color=(0.0, 0.95, 1.0, 1),
@@ -231,7 +231,7 @@ jobs:
                       return
                   self.cmd_input.text = ""
                   self.reactor.active_mode = True
-                  self.console.text += f"\n[color=ffffff]>> USER: {text}[/color]\n[color=ffaa00]JARVIS: Processing autonomous task...[/color]\n"
+                  self.console.text += f"\n[color=ffffff]>> USER: {text}[/color]\n[color=ffaa00]AGENT: Processing autonomous task...[/color]\n"
                   threading.Thread(target=self._process_thread, args=(text,), daemon=True).start()
 
               def _process_thread(self, text):
@@ -250,8 +250,8 @@ jobs:
         run: |
           cat << 'EOF' > buildozer.spec
           [app]
-          title = JARVIS JGV AI
-          package.name = jgvjarvisai
+          title = Professor Coder
+          package.name = professorcoder
           package.domain = com.jgvfx
           source.dir = .
           source.include_exts = py,png,jpg,kv,atlas
@@ -264,19 +264,18 @@ jobs:
           android.minapi = 21
           android.sdk = 31
           android.ndk = 25b
-          android.build_tools_version = 33.0.0
           android.accept_sdk_license = True
           [buildozer]
           log_level = 2
           warn_on_root = 1
           EOF
 
-      - name: Build JARVIS APK
+      - name: Build APK with Buildozer
         run: |
           buildozer -v android debug
 
-      - name: Upload JARVIS APK Artifact
+      - name: Upload APK Artifact
         uses: actions/upload-artifact@v4
         with:
-          name: JGV-JARVIS-AI-APK
+          name: ProfessorCoder-APK
           path: bin/*.apk
