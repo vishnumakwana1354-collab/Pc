@@ -1,4 +1,4 @@
-name: JGV AI Assistant - Auto Build ProfessorCoder.apk
+name: JGV JARVIS AI - Auto Build ProfessorCoder.apk
 
 on:
   workflow_dispatch:
@@ -8,95 +8,299 @@ on:
       - master
 
 jobs:
-  build-apk:
-    runs-on: ubuntu-latest
-    timeout-minutes: 60
+  build-jarvis-apk:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 90
 
     steps:
       - name: Checkout Repository
         uses: actions/checkout@v4
 
-      - name: Set up Python
+      - name: Set up Python 3.10
         uses: actions/setup-python@v5
         with:
           python-version: '3.10'
 
-      - name: Install System Dependencies
+      - name: Install Stable Build Dependencies
         run: |
           sudo apt-get update
           sudo apt-get install -y \
             git zip unzip openjdk-17-jdk python3-pip \
             autoconf automake libtool pkg-config zlib1g-dev \
-            libncurses5-dev libncursesw5-dev libffi-dev libssl-dev \
-            gettext
+            libncurses5-dev libncursesw5-dev libtinfo5 cmake \
+            libffi-dev libssl-dev gettext build-essential
 
-      - name: Install Buildozer, Cython and Kivy
+      - name: Install Buildozer & Cython (Stable)
         run: |
           python3 -m pip install --upgrade pip
-          python3 -m pip install --upgrade Cython==0.29.36 virtualenv
-          python3 -m pip install buildozer
+          python3 -m pip install Cython==0.29.33 virtualenv
+          python3 -m pip install buildozer kivy
 
-      - name: Create Main Python Script (main.py)
+      - name: Create JARVIS HUD & Auto-Agent Source (main.py)
         run: |
           cat << 'EOF' > main.py
+          import os
+          import time
+          import threading
+          import requests
           from kivy.app import App
           from kivy.uix.boxlayout import BoxLayout
+          from kivy.uix.floatlayout import FloatLayout
           from kivy.uix.label import Label
           from kivy.uix.textinput import TextInput
           from kivy.uix.button import Button
           from kivy.uix.scrollview import ScrollView
+          from kivy.uix.widget import Widget
+          from kivy.graphics import Color, Line, Ellipse, Rectangle
+          from kivy.clock import Clock
+          from kivy.core.window import Window
 
-          class ProfessorCoderApp(App):
+          # Jarvis Sci-Fi Dark Background
+          Window.clearcolor = (0.02, 0.05, 0.09, 1)
+
+          class JarvisArcReactor(Widget):
+              def __init__(self, **kwargs):
+                  super().__init__(**kwargs)
+                  self.angle = 0
+                  self.pulse = 0
+                  self.growing = True
+                  self.active_mode = False
+                  Clock.schedule_interval(self.update_animation, 1.0 / 30.0)
+
+              def update_animation(self, dt):
+                  speed = 6 if self.active_mode else 2
+                  self.angle = (self.angle + speed) % 360
+                  if self.growing:
+                      self.pulse += 0.8
+                      if self.pulse >= 10:
+                          self.growing = False
+                  else:
+                      self.pulse -= 0.8
+                      if self.pulse <= 0:
+                          self.growing = True
+                  self.draw_hud()
+
+              def draw_hud(self):
+                  self.canvas.clear()
+                  cx, cy = self.center_x, self.center_y
+                  with self.canvas:
+                      # Outer Glowing Ring
+                      Color(0.0, 0.85, 1.0, 0.25)
+                      Line(circle=(cx, cy, 68 + self.pulse), width=2)
+                      
+                      # Rotating Arc Segments
+                      Color(0.0, 0.95, 1.0, 0.9)
+                      Line(circle=(cx, cy, 55, self.angle, self.angle + 110), width=3)
+                      Line(circle=(cx, cy, 55, self.angle + 180, self.angle + 290), width=3)
+
+                      # Inner Ring
+                      Color(0.1, 0.6, 1.0, 0.8)
+                      Line(circle=(cx, cy, 40, -self.angle, -self.angle + 240), width=2.5)
+
+                      # Core Center
+                      if self.active_mode:
+                          Color(0.0, 1.0, 0.6, 0.85)
+                      else:
+                          Color(0.0, 0.9, 1.0, 0.7)
+                      Ellipse(pos=(cx - 18, cy - 18), size=(36, 36))
+
+          class JarvisAgentEngine:
+              def __init__(self):
+                  # Workspace folder for auto-created files
+                  self.workspace = os.path.join(os.path.expanduser("~"), "JGV_Jarvis_Workspace")
+                  if not os.path.exists(self.workspace):
+                      try:
+                          os.makedirs(self.workspace, exist_ok=True)
+                      except Exception:
+                          self.workspace = "."
+
+              def execute_autonomous_task(self, command):
+                  cmd = command.lower().strip()
+                  timestamp = int(time.time())
+
+                  # 1. Auto-Create Website / HTML App
+                  if any(k in cmd for k in ["website", "web", "html", "page", "calculator"]):
+                      filename = os.path.join(self.workspace, f"JGV_WebApp_{timestamp}.html")
+                      html_code = f"""<!DOCTYPE html>
+          <html><head><title>JGV JARVIS Generated App</title>
+          <style>body{{background:#050d17;color:#00f2ff;font-family:sans-serif;text-align:center;padding:40px;}}
+          .box{{border:2px solid #00f2ff;padding:20px;border-radius:12px;max-width:500px;margin:auto;}}</style></head>
+          <body><div class="box"><h1>JGV JARVIS AUTO-SYSTEM</h1><p>Command: {command}</p>
+          <p>Status: Generated Automatically by Professor Coder AI</p></div></body></html>"""
+                      with open(filename, "w", encoding="utf-8") as f:
+                          f.write(html_code)
+                      return f"[AUTO-BUILD SUCCESS]\nCreated Web Application:\n-> {filename}"
+
+                  # 2. Auto-Create MQL5 Trading Bot / EA
+                  elif any(k in cmd for k in ["mql5", "ea", "trading", "bot", "xauusd", "forex"]):
+                      filename = os.path.join(self.workspace, f"JGV_AutoEA_{timestamp}.mq5")
+                      mq5_code = f"""//+------------------------------------------------------------------+
+          //| Generated by JGV JARVIS AI - Professor Coder                     |
+          //| Command: {command}                                               |
+          //+------------------------------------------------------------------+
+          #property strict
+          input double LotSize = 0.01;
+          input int StopLoss = 300;
+          input int TakeProfit = 600;
+          void OnTick() {{
+             // Automated JGV FX MARKET Logic Ready
+          }}"""
+                      with open(filename, "w", encoding="utf-8") as f:
+                          f.write(mq5_code)
+                      return f"[AUTO-BUILD SUCCESS]\nCreated MQL5 Expert Advisor:\n-> {filename}"
+
+                  # 3. Auto-Create Python Script / Automation
+                  elif any(k in cmd for k in ["python", "script", "code", "py", "auto"]):
+                      filename = os.path.join(self.workspace, f"JGV_Script_{timestamp}.py")
+                      py_code = f"""# Auto-Generated by JGV JARVIS AI\n# Task: {command}\nimport os, datetime\nprint('JGV Automation Executed at:', datetime.datetime.now())\n"""
+                      with open(filename, "w", encoding="utf-8") as f:
+                          f.write(py_code)
+                      return f"[AUTO-BUILD SUCCESS]\nCreated Python Automation Script:\n-> {filename}"
+
+                  # 4. List All Created Files
+                  elif any(k in cmd for k in ["files", "list", "folder", "show"]):
+                      files = os.listdir(self.workspace)
+                      if not files:
+                          return f"[WORKSPACE EMPTY]\nLocation: {self.workspace}"
+                      return "[GENERATED FILES]:\n" + "\n".join([f" - {x}" for x in files])
+
+                  # 5. Connect to Local Ollama AI (if running on Termux/PC)
+                  else:
+                      try:
+                          res = requests.post(
+                              "http://127.0.0.1:11434/api/generate",
+                              json={"model": "qwen2.5-coder:3b", "prompt": command, "stream": False},
+                              timeout=4
+                          )
+                          if res.status_code == 200:
+                              ai_reply = res.json().get("response", "")
+                              out_file = os.path.join(self.workspace, f"AI_Output_{timestamp}.txt")
+                              with open(out_file, "w", encoding="utf-8") as f:
+                                  f.write(ai_reply)
+                              return f"[AI AGENT RESPONSE + SAVED]:\n{ai_reply[:400]}...\nSaved to: {out_file}"
+                      except Exception:
+                          pass
+
+                      # Fallback Smart File Builder
+                      filename = os.path.join(self.workspace, f"Jarvis_Task_{timestamp}.txt")
+                      with open(filename, "w", encoding="utf-8") as f:
+                          f.write(f"JGV JARVIS TASK LOG\nPrompt: {command}\nStatus: Completed\n")
+                      return f"[JARVIS AGENT EXECUTED]\nTask processed & saved at:\n-> {filename}\n(Tip: Type 'make website', 'make mql5 ea', or 'make python script' for full code builds)"
+
+          class JarvisApp(App):
               def build(self):
-                  self.title = "JGV AI Assistant - Professor Coder"
-                  root = BoxLayout(orientation='vertical', padding=10, spacing=10)
-                  root.add_widget(Label(text='[JGV FX MARKET] Professor Coder', size_hint_y=None, height=50, font_size=20))
-                  
-                  self.output_label = Label(text='Status: Initialized Successfully!\nReady for commands...\n', halign='left', valign='top')
-                  self.output_label.bind(size=self.output_label.setter('text_size'))
-                  
-                  scroll = ScrollView(size_hint=(1, 0.7))
-                  scroll.add_widget(self.output_label)
-                  root.add_widget(scroll)
-                  
-                  self.input_box = TextInput(text='', hint_text='Enter command here...', size_hint_y=None, height=50, multiline=False)
-                  root.add_widget(self.input_box)
-                  
-                  btn = Button(text='Run Command', size_hint_y=None, height=50)
-                  btn.bind(on_press=self.on_submit)
-                  root.add_widget(btn)
-                  
-                  return root
+                  self.title = "J.A.R.V.I.S. - JGV Professor Coder"
+                  self.agent = JarvisAgentEngine()
 
-              def on_submit(self, instance):
-                  cmd = self.input_box.text
-                  if cmd:
-                      current_text = self.output_label.text
-                      new_text = current_text + f"\n> {cmd}\n[INFO] Executed successfully!"
-                      self.output_label.text = new_text
-                      self.input_box.text = ''
+                  main_layout = BoxLayout(orientation='vertical', padding=12, spacing=10)
+
+                  # Top HUD Header
+                  header = Label(
+                      text="[b][color=00f2ff]J.A.R.V.I.S. // JGV AI AGENT[/color][/b]\n[size=13][color=66d9ff]AUTONOMOUS BUILDER & PROFESSOR CODER[/color][/size]",
+                      markup=True,
+                      halign='center',
+                      size_hint_y=None,
+                      height=65
+                  )
+                  main_layout.add_widget(header)
+
+                  # Animated Arc Reactor Core
+                  self.reactor = JarvisArcReactor(size_hint_y=None, height=160)
+                  main_layout.add_widget(self.reactor)
+
+                  # Terminal Console Output
+                  self.console = Label(
+                      text="[color=00ffcc]SYSTEM ONLINE.[/color]\n[color=80e5ff]Ready to auto-build Websites, MQL5 EAs, Python Scripts & Tasks.\nType your command below...[/color]\n",
+                      markup=True,
+                      halign='left',
+                      valign='top',
+                      font_size=14
+                  )
+                  self.console.bind(size=self.console.setter('text_size'))
+
+                  scroll = ScrollView(size_hint=(1, 1))
+                  scroll.add_widget(self.console)
+                  main_layout.add_widget(scroll)
+
+                  # Quick Action Buttons
+                  quick_bar = BoxLayout(size_hint_y=None, height=42, spacing=6)
+                  for label_txt, cmd_txt in [("Build Web", "make website"), ("Build EA", "make mql5 ea"), ("Build Py", "make python script"), ("My Files", "list files")]:
+                      b = Button(
+                          text=label_txt,
+                          background_color=(0.0, 0.45, 0.65, 1),
+                          color=(0.8, 1, 1, 1),
+                          font_size=13
+                      )
+                      b.bind(on_press=lambda inst, c=cmd_txt: self.run_command(c))
+                      quick_bar.add_widget(b)
+                  main_layout.add_widget(quick_bar)
+
+                  # Command Input Bar
+                  input_bar = BoxLayout(size_hint_y=None, height=52, spacing=8)
+                  self.cmd_input = TextInput(
+                      hint_text="Give command to JARVIS...",
+                      multiline=False,
+                      background_color=(0.05, 0.12, 0.2, 1),
+                      foreground_color=(0.0, 0.95, 1.0, 1),
+                      cursor_color=(0.0, 0.95, 1.0, 1),
+                      font_size=15
+                  )
+                  self.cmd_input.bind(on_text_validate=lambda x: self.run_command(self.cmd_input.text))
+                  input_bar.add_widget(self.cmd_input)
+
+                  exec_btn = Button(
+                      text="EXECUTE",
+                      size_hint_x=None,
+                      width=110,
+                      background_color=(0.0, 0.75, 0.9, 1),
+                      color=(0, 0, 0, 1),
+                      bold=True
+                  )
+                  exec_btn.bind(on_press=lambda x: self.run_command(self.cmd_input.text))
+                  input_bar.add_widget(exec_btn)
+
+                  main_layout.add_widget(input_bar)
+                  return main_layout
+
+              def run_command(self, text):
+                  if not text.strip():
+                      return
+                  self.cmd_input.text = ""
+                  self.reactor.active_mode = True
+                  self.console.text += f"\n[color=ffffff]>> USER: {text}[/color]\n[color=ffaa00]JARVIS: Processing autonomous task...[/color]\n"
+                  threading.Thread(target=self._process_thread, args=(text,), daemon=True).start()
+
+              def _process_thread(self, text):
+                  result = self.agent.execute_autonomous_task(text)
+                  Clock.schedule_once(lambda dt: self._update_ui(result), 0.3)
+
+              def _update_ui(self, result):
+                  self.reactor.active_mode = False
+                  self.console.text += f"[color=00ff99]{result}[/color]\n----------------------------------------\n"
 
           if __name__ == '__main__':
-              ProfessorCoderApp().run()
+              JarvisApp().run()
           EOF
 
-      - name: Initialize and Configure Buildozer Spec
+      - name: Configure Buildozer Spec
         run: |
           buildozer init
-          sed -i 's/# title = My Application/title = Professor Coder/g' buildozer.spec
-          sed -i 's/# package.name = myapp/package.name = professorcoder/g' buildozer.spec
+          sed -i 's/# title = My Application/title = JARVIS JGV AI/g' buildozer.spec
+          sed -i 's/# package.name = myapp/package.name = jgvjarvisai/g' buildozer.spec
           sed -i 's/# package.domain = org.test/package.domain = com.jgvfx/g' buildozer.spec
-          sed -i 's/requirements = python3,kivy/requirements = python3,kivy,openssl,requests/g' buildozer.spec
+          sed -i 's/requirements = python3,kivy/requirements = python3,kivy,requests,urllib3,chardet,idna,certifi/g' buildozer.spec
+          sed -i 's/# android.permissions = INTERNET/android.permissions = INTERNET,WRITE_EXTERNAL_STORAGE,READ_EXTERNAL_STORAGE/g' buildozer.spec
           sed -i 's/# android.api = 33/android.api = 31/g' buildozer.spec
           sed -i 's/# android.minapi = 21/android.minapi = 21/g' buildozer.spec
-          sed -i 's/# fullscreen = 0/fullscreen = 0/g' buildozer.spec
+          sed -i 's/# android.ndk = 25b/android.ndk = 25b/g' buildozer.spec
+          sed -i 's/# android.accept_sdk_license = False/android.accept_sdk_license = True/g' buildozer.spec
 
-      - name: Build APK with Buildozer
+      - name: Build JARVIS APK
         run: |
-          yes | buildozer -v android debug
+          buildozer -v android debug
 
-      - name: Upload APK as Workflow Artifact
+      - name: Upload JARVIS APK Artifact
         uses: actions/upload-artifact@v4
         with:
-          name: ProfessorCoder-APK
+          name: JGV-JARVIS-AI-APK
           path: bin/*.apk
