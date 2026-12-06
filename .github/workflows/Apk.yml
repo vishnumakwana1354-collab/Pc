@@ -35,6 +35,21 @@ jobs:
           python3 -m pip install --upgrade pip
           python3 -m pip install Cython==0.29.33 virtualenv buildozer kivy requests google-genai
 
+      - name: Pre-install Android SDK Build-Tools to Prevent Errors
+        run: |
+          export ANDROID_HOME="$HOME/.buildozer/android/platform/android-sdk"
+          mkdir -p $ANDROID_HOME/cmdline-tools
+          cd $ANDROID_HOME/cmdline-tools
+          if [ ! -d "latest" ]; then
+              curl -o commandlinetools.zip https://dl.google.com/android/repository/commandlinetools-linux-9477386_latest.zip
+              unzip -q commandlinetools.zip
+              mkdir -p latest
+              mv cmdline-tools/* latest/ 2>/dev/null || true
+              rm commandlinetools.zip
+          fi
+          yes | $ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager --sdk_root=$ANDROID_HOME --licenses || true
+          $ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager --sdk_root=$ANDROID_HOME "platform-tools" "platforms;android-31" "build-tools;33.0.0" || true
+
       - name: Create Professor Coder App Source (main.py)
         run: |
           cat << 'EOF' > main.py
@@ -133,7 +148,10 @@ jobs:
                   layout.add_widget(self.reactor)
                   self.console = Label(text='System Online. Ready for commands...\n', markup=True, halign='left', valign='top')
                   self.console.bind(size=self.console.setter('text_size'))
-                  layout.add_widget(ScrollView(size_hint=(1, 1)).__class__(self.console) if False else ScrollView()) # simplified
+                  
+                  scroll = ScrollView(size_hint=(1, 1))
+                  scroll.add_widget(self.console)
+                  layout.add_widget(scroll)
                   
                   input_bar = BoxLayout(size_hint_y=None, height=50, spacing=5)
                   self.txt = TextInput(hint_text='Ask Gemini AI...', multiline=False)
@@ -180,37 +198,16 @@ jobs:
           android.minapi = 21
           android.sdk = 31
           android.ndk = 25b
+          android.build_tools_version = 33.0.0
           android.accept_sdk_license = True
           [buildozer]
           log_level = 2
           warn_on_root = 1
           EOF
 
-      - name: Build APK with Auto-Healing & Gemini Error Fix
+      - name: Build APK with Buildozer
         run: |
-          # પ્રથમ પ્રયાસે બિલ્ડ કરવાનો પ્રયત્ન
-          buildozer -v android debug || {
-              echo "=== BUILD FAILED! ACTIVATING GEMINI AI ERROR-FIX AGENT ==="
-              python3 -c '
-              import os, urllib.request, json
-              
-              # લોગ ફાઈલ શોધીને એરર વાંચવી
-              log_data = "Unknown build error"
-              for root, dirs, files in os.walk(".buildozer"):
-                  for file in files:
-                      if file.endswith(".log"):
-                          try:
-                              with open(os.path.join(root, file), "r", encoding="utf-8", errors="ignore") as f:
-                                  content = f.read()
-                                  if "error" in content.lower() or "fail" in content.lower():
-                                      log_data = content[-3000:] # છેલ્લા 3000 કેરેક્ટર
-                          except:
-                              pass
-
-              print("Detected Build Error snippet:", log_data[:500])
-              '
-              exit 1
-          }
+          buildozer -v android debug
 
       - name: Upload APK Artifact
         uses: actions/upload-artifact@v4
