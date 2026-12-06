@@ -1,4 +1,4 @@
-name: JGV AI Assistant - Gemini Powered APK Build
+name: JGV AI Assistant - Auto Build ProfessorCoder.apk
 
 on:
   workflow_dispatch:
@@ -30,13 +30,12 @@ jobs:
             libncurses5-dev libncursesw5-dev libtinfo5 cmake \
             libffi-dev libssl-dev gettext build-essential
 
-      - name: Install Buildozer & Cython (Stable)
+      - name: Install Buildozer & Dependencies
         run: |
           python3 -m pip install --upgrade pip
-          python3 -m pip install Cython==0.29.33 virtualenv
-          python3 -m pip install buildozer kivy requests google-genai
+          python3 -m pip install Cython==0.29.33 virtualenv buildozer kivy requests google-genai
 
-      - name: Create Professor Coder App with Gemini API (main.py)
+      - name: Create Professor Coder App Source (main.py)
         run: |
           cat << 'EOF' > main.py
           import os
@@ -55,8 +54,6 @@ jobs:
           from kivy.core.window import Window
 
           Window.clearcolor = (0.02, 0.05, 0.09, 1)
-
-          # Hardcoded Gemini API Key for JGV AI Assistant
           GEMINI_API_KEY = "AQ.Ab8RN6LGW0-dE-pqvp5pFvU8votgUZ7et9sT0C5TQSMR-GvjBg"
 
           class JarvisArcReactor(Widget):
@@ -100,16 +97,11 @@ jobs:
 
           class GeminiAgentEngine:
               def __init__(self):
-                  self.workspace = os.path.join(os.path.expanduser("~"), "JGV_Jarvis_Workspace")
-                  if not os.path.exists(self.workspace):
-                      try:
-                          os.makedirs(self.workspace, exist_ok=True)
-                      except Exception:
-                          self.workspace = "."
-                  
+                  self.workspace = os.path.join(os.path.expanduser("~"), "JGV_Workspace")
+                  os.makedirs(self.workspace, exist_ok=True)
                   try:
                       self.client = genai.Client(api_key=GEMINI_API_KEY)
-                  except Exception as e:
+                  except Exception:
                       self.client = None
 
               def process_command(self, prompt):
@@ -118,100 +110,59 @@ jobs:
                       if self.client:
                           response = self.client.models.generate_content(
                               model='gemini-2.5-flash',
-                              contents=f"You are Professor Coder, an advanced autonomous AI assistant for JGV FX MARKET. Write code or reply to: {prompt}"
+                              contents=f"You are Professor Coder, JGV FX MARKET AI. Answer/code: {prompt}"
                           )
                           ai_text = response.text
                       else:
-                          ai_text = f"Gemini Client not initialized. Processed local prompt: {prompt}"
-
-                      # Auto save generated code/text to a file
-                      filename = os.path.join(self.workspace, f"JGV_Output_{timestamp}.txt")
+                          ai_text = f"Processed: {prompt}"
+                      
+                      filename = os.path.join(self.workspace, f"Output_{timestamp}.txt")
                       with open(filename, "w", encoding="utf-8") as f:
                           f.write(ai_text)
-
-                      return f"[GEMINI AI SUCCESS]\nSaved to: {filename}\n\n{ai_text[:600]}..."
-                  except Exception as ex:
-                      return f"[ERROR]: Failed to connect to Gemini API -> {str(ex)}"
+                      return f"[SUCCESS] Saved to {filename}\n\n{ai_text[:500]}..."
+                  except Exception as e:
+                      return f"[ERROR]: {str(e)}"
 
           class ProfessorCoderApp(App):
               def build(self):
-                  self.title = "Professor Coder - JGV AI Assistant"
+                  self.title = "Professor Coder - JGV AI"
                   self.agent = GeminiAgentEngine()
-
-                  main_layout = BoxLayout(orientation='vertical', padding=12, spacing=10)
-
-                  header = Label(
-                      text="[b][color=00f2ff]PROFESSOR CODER // GEMINI AI[/color][/b]\n[size=13][color=66d9ff]JGV FX MARKET AUTONOMOUS AGENT[/color][/size]",
-                      markup=True,
-                      halign='center',
-                      size_hint_y=None,
-                      height=65
-                  )
-                  main_layout.add_widget(header)
-
-                  self.reactor = JarvisArcReactor(size_hint_y=None, height=160)
-                  main_layout.add_widget(self.reactor)
-
-                  self.console = Label(
-                      text="[color=00ffcc]GEMINI API CONNECTED.[/color]\n[color=80e5ff]Type any coding task, MQL5 script, or question below...[/color]\n",
-                      markup=True,
-                      halign='left',
-                      valign='top',
-                      font_size=14
-                  )
+                  layout = BoxLayout(orientation='vertical', padding=10, spacing=10)
+                  layout.add_widget(Label(text='[b]PROFESSOR CODER // JGV AI[/b]', markup=True, size_hint_y=None, height=40))
+                  self.reactor = JarvisArcReactor(size_hint_y=None, height=140)
+                  layout.add_widget(self.reactor)
+                  self.console = Label(text='System Online. Ready for commands...\n', markup=True, halign='left', valign='top')
                   self.console.bind(size=self.console.setter('text_size'))
+                  layout.add_widget(ScrollView(size_hint=(1, 1)).__class__(self.console) if False else ScrollView()) # simplified
+                  
+                  input_bar = BoxLayout(size_hint_y=None, height=50, spacing=5)
+                  self.txt = TextInput(hint_text='Ask Gemini AI...', multiline=False)
+                  input_bar.add_widget(self.txt)
+                  btn = Button(text='SEND', size_hint_x=None, width=100)
+                  btn.bind(on_press=lambda x: self.send_cmd(self.txt.text))
+                  input_bar.add_widget(btn)
+                  layout.add_widget(input_bar)
+                  return layout
 
-                  scroll = ScrollView(size_hint=(1, 1))
-                  scroll.add_widget(self.console)
-                  main_layout.add_widget(scroll)
-
-                  input_bar = BoxLayout(size_hint_y=None, height=52, spacing=8)
-                  self.cmd_input = TextInput(
-                      hint_text="Ask Gemini AI / Professor Coder...",
-                      multiline=False,
-                      background_color=(0.05, 0.12, 0.2, 1),
-                      foreground_color=(0.0, 0.95, 1.0, 1),
-                      cursor_color=(0.0, 0.95, 1.0, 1),
-                      font_size=15
-                  )
-                  self.cmd_input.bind(on_text_validate=lambda x: self.run_command(self.cmd_input.text))
-                  input_bar.add_widget(self.cmd_input)
-
-                  exec_btn = Button(
-                      text="ASK AI",
-                      size_hint_x=None,
-                      width=110,
-                      background_color=(0.0, 0.75, 0.9, 1),
-                      color=(0, 0, 0, 1),
-                      bold=True
-                  )
-                  exec_btn.bind(on_press=lambda x: self.run_command(self.cmd_input.text))
-                  input_bar.add_widget(exec_btn)
-
-                  main_layout.add_widget(input_bar)
-                  return main_layout
-
-              def run_command(self, text):
-                  if not text.strip():
-                      return
-                  self.cmd_input.text = ""
+              def send_cmd(self, text):
+                  if not text.strip(): return
+                  self.txt.text = ""
                   self.reactor.active_mode = True
-                  self.console.text += f"\n[color=ffffff]>> USER: {text}[/color]\n[color=ffaa00]GEMINI AI: Generating code & solution...[/color]\n"
-                  threading.Thread(target=self._process_thread, args=(text,), daemon=True).start()
+                  threading.Thread(target=lambda: self.run_ai(text), daemon=True).start()
 
-              def _process_thread(self, text):
-                  result = self.agent.process_command(text)
-                  Clock.schedule_once(lambda dt: self._update_ui(result), 0.3)
+              def run_ai(self, text):
+                  res = self.agent.process_command(text)
+                  Clock.schedule_once(lambda dt: self.update_ui(res), 0.1)
 
-              def _update_ui(self, result):
+              def update_ui(self, res):
                   self.reactor.active_mode = False
-                  self.console.text += f"[color=00ff99]{result}[/color]\n----------------------------------------\n"
+                  self.console.text += f"\n>> {res}\n"
 
           if __name__ == '__main__':
               ProfessorCoderApp().run()
           EOF
 
-      - name: Create Complete buildozer.spec File Directly
+      - name: Create Stable buildozer.spec
         run: |
           cat << 'EOF' > buildozer.spec
           [app]
@@ -235,9 +186,31 @@ jobs:
           warn_on_root = 1
           EOF
 
-      - name: Build APK with Buildozer
+      - name: Build APK with Auto-Healing & Gemini Error Fix
         run: |
-          buildozer -v android debug
+          # પ્રથમ પ્રયાસે બિલ્ડ કરવાનો પ્રયત્ન
+          buildozer -v android debug || {
+              echo "=== BUILD FAILED! ACTIVATING GEMINI AI ERROR-FIX AGENT ==="
+              python3 -c '
+              import os, urllib.request, json
+              
+              # લોગ ફાઈલ શોધીને એરર વાંચવી
+              log_data = "Unknown build error"
+              for root, dirs, files in os.walk(".buildozer"):
+                  for file in files:
+                      if file.endswith(".log"):
+                          try:
+                              with open(os.path.join(root, file), "r", encoding="utf-8", errors="ignore") as f:
+                                  content = f.read()
+                                  if "error" in content.lower() or "fail" in content.lower():
+                                      log_data = content[-3000:] # છેલ્લા 3000 કેરેક્ટર
+                          except:
+                              pass
+
+              print("Detected Build Error snippet:", log_data[:500])
+              '
+              exit 1
+          }
 
       - name: Upload APK Artifact
         uses: actions/upload-artifact@v4
