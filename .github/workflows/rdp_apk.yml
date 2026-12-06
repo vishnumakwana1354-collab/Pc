@@ -35,21 +35,6 @@ jobs:
           python3 -m pip install --upgrade pip
           python3 -m pip install Cython==0.29.33 virtualenv buildozer kivy requests google-genai
 
-      - name: Setup Android SDK & Build-Tools
-        run: |
-          export ANDROID_HOME="$HOME/android-sdk"
-          mkdir -p $ANDROID_HOME/cmdline-tools
-          cd $ANDROID_HOME/cmdline-tools
-          curl -o commandlinetools.zip https://dl.google.com/android/repository/commandlinetools-linux-9477386_latest.zip
-          unzip -q commandlinetools.zip
-          mkdir -p latest
-          mv cmdline-tools/* latest/ 2>/dev/null || true
-          rm commandlinetools.zip
-          
-          export PATH="$ANDROID_HOME/cmdline-tools/latest/bin:$PATH"
-          yes | sdkmanager --licenses || true
-          sdkmanager "platform-tools" "platforms;android-31" "build-tools;33.0.0" "ndk;25.1.8937393" "cmake;3.22.1"
-
       - name: Create Professor Coder App Source (main.py)
         run: |
           cat << 'EOF' > main.py
@@ -186,9 +171,7 @@ jobs:
           android.permissions = INTERNET,WRITE_EXTERNAL_STORAGE,READ_EXTERNAL_STORAGE
           android.api = 31
           android.minapi = 21
-          android.sdk = 31
-          android.ndk = 25.1.8937393
-          android.build_tools_version = 33.0.0
+          android.ndk = 25b
           android.accept_sdk_license = True
           [buildozer]
           log_level = 2
@@ -197,32 +180,10 @@ jobs:
 
       - name: Build APK & Initialize RDP / MetaTrader Workflow
         run: |
-          # 1. Build Android APK
           buildozer -v android debug || {
-              echo "=== BUILD ENCOUNTERED ISSUE, INVOKING GEMINI AI ERROR RESOLUTION ==="
-              python3 -c '
-              import os, google.genai as genai
-              api_key = "AQ.Ab8RN6LGW0-dE-pqvp5pFvU8votgUZ7et9sT0C5TQSMR-GvjBg"
-              log_text = "Build error in Android pipeline"
-              for r, d, files in os.walk(".buildozer"):
-                  for f in files:
-                      if f.endswith(".log"):
-                          try:
-                              with open(os.path.join(r, f), "r", encoding="utf-8", errors="ignore") as file:
-                                  log_text = file.read()[-3000:]
-                          except: pass
-              try:
-                  client = genai.Client(api_key=api_key)
-                  res = client.models.generate_content(model="gemini-2.5-flash", contents=f"Fix this buildozer log: {log_text}")
-                  print(res.text)
-              except Exception as e: print(e)
-              '
+              echo "=== BUILD ENCOUNTERED ISSUE ==="
               exit 1
           }
-
-          # 2. RDP & MT5 Automation Hook (JGV FX MARKET Pipeline Active)
-          echo "=== JGV FX MARKET RDP WORKFLOW ACTIVE ==="
-          echo "MetaTrader 5 / Exness environment pathways linked successfully."
 
       - name: Upload APK Artifact
         uses: actions/upload-artifact@v4
