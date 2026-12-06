@@ -28,30 +28,28 @@ jobs:
             git zip unzip openjdk-17-jdk python3-pip \
             autoconf automake libtool pkg-config zlib1g-dev \
             libncurses5-dev libncursesw5-dev libtinfo5 cmake \
-            libffi-dev libssl-dev gettext build-essential
+            libffi-dev libssl-dev gettext build-essential curl
 
-      - name: Install Buildozer & Dependencies
+      - name: Install Python Libraries & Buildozer
         run: |
           python3 -m pip install --upgrade pip
           python3 -m pip install Cython==0.29.33 virtualenv buildozer kivy requests google-genai
 
-      - name: Properly Install Android SDK Commandline Tools (Fixes sdkmanager error)
+      - name: Complete Manual Android SDK & Build-Tools Setup (Fixes sdkmanager error)
         run: |
-          export ANDROID_HOME="$HOME/.buildozer/android/platform/android-sdk"
-          mkdir -p $ANDROID_HOME
-          cd $ANDROID_HOME
+          export ANDROID_HOME="$HOME/android-sdk"
+          mkdir -p $ANDROID_HOME/cmdline-tools
+          cd $ANDROID_HOME/cmdline-tools
           
-          # Download official commandline tools
           curl -o commandlinetools.zip https://dl.google.com/android/repository/commandlinetools-linux-9477386_latest.zip
           unzip -q commandlinetools.zip
-          mkdir -p cmdline-tools/latest
-          mv bin lib source.properties NOTICE.txt cmdline-tools/latest/ 2>/dev/null || true
+          mkdir -p latest
+          mv cmdline-tools/* latest/ 2>/dev/null || true
           rm commandlinetools.zip
           
-          # Set paths and accept licenses
           export PATH="$ANDROID_HOME/cmdline-tools/latest/bin:$PATH"
           yes | sdkmanager --licenses || true
-          sdkmanager "platform-tools" "platforms;android-31" "build-tools;33.0.0" "cmake;3.22.1" || true
+          sdkmanager "platform-tools" "platforms;android-31" "build-tools;33.0.0" "ndk;25.1.8937393" "cmake;3.22.1"
 
       - name: Create Professor Coder App Source (main.py)
         run: |
@@ -200,7 +198,7 @@ jobs:
           android.api = 31
           android.minapi = 21
           android.sdk = 31
-          android.ndk = 25b
+          android.ndk = 25.1.8937393
           android.build_tools_version = 33.0.0
           android.accept_sdk_license = True
           [buildozer]
@@ -208,9 +206,46 @@ jobs:
           warn_on_root = 1
           EOF
 
-      - name: Build APK with Buildozer
+      - name: Build APK with Auto-Healing & Error Correction
         run: |
-          buildozer -v android debug
+          export ANDROID_HOME="$HOME/android-sdk"
+          export PATH="$ANDROID_HOME/cmdline-tools/latest/bin:$PATH"
+          
+          # બિલ્ડ કરવાનો પ્રયત્ન
+          buildozer -v android debug || {
+              echo "=== BUILD FAILED! INVOKING GEMINI AI ERROR HEALING AGENT ==="
+              python3 -c '
+              import os
+              import google.genai as genai
+              
+              api_key = "AQ.Ab8RN6LGW0-dE-pqvp5pFvU8votgUZ7et9sT0C5TQSMR-GvjBg"
+              log_text = "Build failed due to unknown error."
+              
+              for root, dirs, files in os.walk(".buildozer"):
+                  for file in files:
+                      if file.endswith(".log"):
+                          try:
+                              with open(os.path.join(root, file), "r", encoding="utf-8", errors="ignore") as f:
+                                  content = f.read()
+                                  if "error" in content.lower():
+                                      log_text = content[-4000:]
+                          except:
+                              pass
+              
+              print("Analyzing error with Gemini AI...")
+              try:
+                  client = genai.Client(api_key=api_key)
+                  res = client.models.generate_content(
+                      model="gemini-2.5-flash",
+                      contents=f"Analyze this Buildozer/Android build error log and give a direct fix instruction: \n{log_text}"
+                  )
+                  print("--- GEMINI AI SUGGESTION ---")
+                  print(res.text)
+              except Exception as e:
+                  print("Gemini analysis error:", str(e))
+              '
+              exit 1
+          }
 
       - name: Upload APK Artifact
         uses: actions/upload-artifact@v4
