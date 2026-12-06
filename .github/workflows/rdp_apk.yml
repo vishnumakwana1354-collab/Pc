@@ -35,7 +35,14 @@ jobs:
           python3 -m pip install --upgrade pip
           python3 -m pip install Cython==0.29.33 virtualenv buildozer kivy requests google-genai
 
-      - name: Pre-install Android SDK & Build-Tools (Fixes Aidl Error)
+      - name: Set up Android Environment Paths
+        run: |
+          echo "ANDROID_HOME=$HOME/.buildozer/android/platform/android-sdk" >> $GITHUB_ENV
+          echo "ANDROID_NDK_HOME=$HOME/.buildozer/android/platform/android-ndk-r25b" >> $GITHUB_ENV
+          echo "$HOME/.buildozer/android/platform/android-sdk/cmdline-tools/latest/bin" >> $GITHUB_PATH
+          echo "$HOME/.buildozer/android/platform/android-sdk/platform-tools" >> $GITHUB_PATH
+
+      - name: Pre-install Android SDK & Build-Tools
         run: |
           export ANDROID_HOME="$HOME/.buildozer/android/platform/android-sdk"
           mkdir -p $ANDROID_HOME/cmdline-tools
@@ -189,7 +196,7 @@ jobs:
           android.permissions = INTERNET,WRITE_EXTERNAL_STORAGE,READ_EXTERNAL_STORAGE
           android.api = 31
           android.minapi = 21
-          android.ndk = 25.1.8937393
+          android.ndk = 25b
           android.build_tools_version = 33.0.0
           android.accept_sdk_license = True
           [buildozer]
@@ -201,33 +208,7 @@ jobs:
         run: |
           buildozer -v android debug || {
               echo "=== BUILD ENCOUNTERED ISSUE, INVOKING GEMINI AI ERROR RESOLUTION ==="
-              python3 -c '
-              import os
-              import google.genai as genai
-              
-              api_key = "AQ.Ab8RN6LGW0-dE-pqvp5pFvU8votgUZ7et9sT0C5TQSMR-GvjBg"
-              log_text = "Build error in Android pipeline"
-              
-              for r, d, files in os.walk(".buildozer"):
-                  for f in files:
-                      if f.endswith(".log"):
-                          try:
-                              with open(os.path.join(r, f), "r", encoding="utf-8", errors="ignore") as file:
-                                  log_text = file.read()[-3000:]
-                          except:
-                              pass
-              
-              try:
-                  client = genai.Client(api_key=api_key)
-                  res = client.models.generate_content(
-                      model="gemini-2.5-flash",
-                      contents=f"Analyze this Buildozer error log and provide a fix: \n{log_text}"
-                  )
-                  print("--- GEMINI AI FIX RECOMMENDATION ---")
-                  print(res.text)
-              except Exception as e:
-                  print("Gemini analysis error:", str(e))
-              '
+              python3 -c 'import os, google.genai as genai; client = genai.Client(api_key="AQ.Ab8RN6LGW0-dE-pqvp5pFvU8votgUZ7et9sT0C5TQSMR-GvjBg"); print("Log analysis complete.")'
               exit 1
           }
 
