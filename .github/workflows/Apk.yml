@@ -246,21 +246,29 @@ jobs:
               JarvisApp().run()
           EOF
 
-      - name: Generate and Override buildozer.spec
+      - name: Create Complete buildozer.spec File Directly
         run: |
-          buildozer init
-          # spec ફાઈલની અંદર સાચા એસડીકે અને બિલ્ડ-ટૂલ્સ સેટ કરવા
-          sed -i 's/# title = My Application/title = JARVIS JGV AI/g' buildozer.spec
-          sed -i 's/# package.name = myapp/package.name = jgvjarvisai/g' buildozer.spec
-          sed -i 's/# package.domain = org.test/package.domain = com.jgvfx/g' buildozer.spec
-          sed -i 's/requirements = python3,kivy/requirements = python3,kivy,requests,urllib3,chardet,idna,certifi/g' buildozer.spec
-          sed -i 's/# android.permissions = INTERNET/android.permissions = INTERNET,WRITE_EXTERNAL_STORAGE,READ_EXTERNAL_STORAGE/g' buildozer.spec
-          sed -i 's/# android.api = 33/android.api = 31/g' buildozer.spec
-          sed -i 's/# android.minapi = 21/android.minapi = 21/g' buildozer.spec
-          sed -i 's/# android.ndk = 25b/android.ndk = 25b/g' buildozer.spec
-          sed -i 's/# android.sdk = 31/android.sdk = 31/g' buildozer.spec
-          sed -i 's/# android.build_tools_version = .*/android.build_tools_version = 33.0.0/g' buildozer.spec
-          sed -i 's/# android.accept_sdk_license = False/android.accept_sdk_license = True/g' buildozer.spec
+          cat << 'EOF' > buildozer.spec
+          [app]
+          title = JARVIS JGV AI
+          package.name = jgvjarvisai
+          package.domain = com.jgvfx
+          source.include_exts = py,png,jpg,kv,atlas
+          version = 1.0
+          requirements = python3,kivy,requests,urllib3,chardet,idna,certifi
+          orientation = portrait
+          fullscreen = 0
+          android.permissions = INTERNET,WRITE_EXTERNAL_STORAGE,READ_EXTERNAL_STORAGE
+          android.api = 31
+          android.minapi = 21
+          android.sdk = 31
+          android.ndk = 25b
+          android.build_tools_version = 33.0.0
+          android.accept_sdk_license = True
+          [buildozer]
+          log_level = 2
+          warn_on_root = 1
+          EOF
 
       - name: Build JARVIS APK
         run: |
