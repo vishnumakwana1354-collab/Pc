@@ -246,9 +246,10 @@ jobs:
               JarvisApp().run()
           EOF
 
-      - name: Initialize and Configure Buildozer Spec
+      - name: Generate and Override buildozer.spec
         run: |
           buildozer init
+          # spec ફાઈલની અંદર સાચા એસડીકે અને બિલ્ડ-ટૂલ્સ સેટ કરવા
           sed -i 's/# title = My Application/title = JARVIS JGV AI/g' buildozer.spec
           sed -i 's/# package.name = myapp/package.name = jgvjarvisai/g' buildozer.spec
           sed -i 's/# package.domain = org.test/package.domain = com.jgvfx/g' buildozer.spec
@@ -258,6 +259,7 @@ jobs:
           sed -i 's/# android.minapi = 21/android.minapi = 21/g' buildozer.spec
           sed -i 's/# android.ndk = 25b/android.ndk = 25b/g' buildozer.spec
           sed -i 's/# android.sdk = 31/android.sdk = 31/g' buildozer.spec
+          sed -i 's/# android.build_tools_version = .*/android.build_tools_version = 33.0.0/g' buildozer.spec
           sed -i 's/# android.accept_sdk_license = False/android.accept_sdk_license = True/g' buildozer.spec
 
       - name: Build JARVIS APK
