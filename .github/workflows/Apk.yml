@@ -35,20 +35,20 @@ jobs:
           python3 -m pip install --upgrade pip
           python3 -m pip install Cython==0.29.33 virtualenv buildozer kivy requests google-genai
 
-      - name: Pre-install Android SDK Build-Tools to Prevent Errors
+      - name: Pre-install Android SDK & Commandline-Tools (Fixes sdkmanager error)
         run: |
           export ANDROID_HOME="$HOME/.buildozer/android/platform/android-sdk"
-          mkdir -p $ANDROID_HOME/cmdline-tools
+          mkdir -p $ANDROID_HOME/cmdline-tools/latest
           cd $ANDROID_HOME/cmdline-tools
-          if [ ! -d "latest" ]; then
-              curl -o commandlinetools.zip https://dl.google.com/android/repository/commandlinetools-linux-9477386_latest.zip
-              unzip -q commandlinetools.zip
-              mkdir -p latest
-              mv cmdline-tools/* latest/ 2>/dev/null || true
-              rm commandlinetools.zip
-          fi
-          yes | $ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager --sdk_root=$ANDROID_HOME --licenses || true
-          $ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager --sdk_root=$ANDROID_HOME "platform-tools" "platforms;android-31" "build-tools;33.0.0" || true
+          curl -o commandlinetools.zip https://dl.google.com/android/repository/commandlinetools-linux-9477386_latest.zip
+          unzip -q commandlinetools.zip
+          mv cmdline-tools/* latest/ 2>/dev/null || true
+          rm commandlinetools.zip
+          
+          # Accept licenses and install platform tools
+          export PATH="$ANDROID_HOME/cmdline-tools/latest/bin:$PATH"
+          yes | sdkmanager --licenses || true
+          sdkmanager "platform-tools" "platforms;android-31" "build-tools;33.0.0" || true
 
       - name: Create Professor Coder App Source (main.py)
         run: |
@@ -198,7 +198,6 @@ jobs:
           android.minapi = 21
           android.sdk = 31
           android.ndk = 25b
-          android.build_tools_version = 33.0.0
           android.accept_sdk_license = True
           [buildozer]
           log_level = 2
